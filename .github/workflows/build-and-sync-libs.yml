@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   build-linux-x86_64:
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 static OpenSSL pulls in non-PIC libz.a, breaking the shared library link.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -46,7 +47,8 @@ jobs:
           path: deps/libdatachannel/build/libdatachannel.so
 
   build-win32-x86_64:
-    runs-on: windows-latest
+    # Keep VS 2022: VS 2026 raises C4815 in libjuice with warnings treated as errors.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
