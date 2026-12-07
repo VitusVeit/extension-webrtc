@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   build-linux-x86_64:
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 static OpenSSL pulls in non-PIC libz.a, breaking the shared library link.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -46,7 +47,8 @@ jobs:
           path: deps/libdatachannel/build/libdatachannel.so
 
   build-win32-x86_64:
-    runs-on: windows-latest
+    # Keep VS 2022: VS 2026 raises C4815 in libjuice with warnings treated as errors.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -79,6 +81,26 @@ jobs:
             deps/libdatachannel/build64/datachannel.dll
             deps/libdatachannel/build64/datachannel.lib
             deps/libdatachannel/build64/datachannel.exp
+
+  build-macos-arm64:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: brew install cmake openssl@3
+
+      - name: Build and test Apple Silicon library
+        run: bash scripts/build-arm64-osx.sh
+
+      - name: Upload macOS library artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-osx
+          path: webrtc/lib/arm64-osx/libdatachannel.a
+          if-no-files-found: error
 
   build-web-wasm:
     runs-on: ubuntu-latest
@@ -114,6 +136,7 @@ jobs:
       - build-linux-x86_64
       - build-win32-x86_64
       - build-web-wasm
+      - build-macos-arm64
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
@@ -135,6 +158,12 @@ jobs:
           name: x86_64-win32
           path: _artifacts/x86_64-win32
 
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: arm64-osx
+          path: _artifacts/arm64-osx
+
       - name: Download wasm artifact
         uses: actions/download-artifact@v4
         with:
@@ -147,13 +176,16 @@ jobs:
           rm -rf webrtc/lib/x86_64-linux
           rm -rf webrtc/lib/x86_64-win32
           rm -rf webrtc/lib/wasm-web
+          rm -rf webrtc/lib/arm64-osx
 
           # make directories we need
           mkdir -p webrtc/lib/x86_64-linux
           mkdir -p webrtc/lib/x86_64-win32
           mkdir -p webrtc/lib/wasm-web
+          mkdir -p webrtc/lib/arm64-osx
 
           # copy over artifacts
+          cp -f _artifacts/arm64-osx/libdatachannel.a webrtc/lib/arm64-osx/libdatachannel.a
           cp -f _artifacts/x86_64-linux/libdatachannel.so webrtc/lib/x86_64-linux/libdatachannel.so
           cp -f _artifacts/x86_64-win32/datachannel.dll webrtc/lib/x86_64-win32/datachannel.dll
           cp -f _artifacts/x86_64-win32/datachannel.lib webrtc/lib/x86_64-win32/datachannel.lib

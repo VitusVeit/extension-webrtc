@@ -3,3 +3,7 @@ platforms:
     common:
         context:
             flags: ["-std=c++17", "-fexceptions"]
+    arm64-osx:
+        context:
+            defines: ["RTC_STATIC", "RTC_ENABLE_MEDIA=0"]
+            linkFlags: ["-Wl,-macos_version_min,15"]
